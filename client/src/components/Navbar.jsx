@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/jobs', label: 'Jobs' },
-  { to: '/candidate/dashboard', label: 'Candidate Preview' },
-  { to: '/recruiter/dashboard', label: 'Recruiter Preview' },
+  { to: '/candidate/dashboard', label: 'Candidate Dashboard' },
+  { to: '/recruiter/dashboard', label: 'Recruiter Dashboard' },
 ];
 
 function navLinkClass({ isActive }) {
@@ -18,6 +19,14 @@ function navLinkClass({ isActive }) {
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    setMenuOpen(false);
+    navigate('/login');
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -40,18 +49,38 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link
-            to="/login"
-            className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Log in
-          </Link>
-          <Link
-            to="/register"
-            className="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-700"
-          >
-            Get Started
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs">
+                <span className="font-medium text-slate-800">{user.name}</span>
+                <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-medium text-indigo-700 capitalize">
+                  {user.role}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Log in
+              </Link>
+              <Link
+                to="/register"
+                className="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-700"
+              >
+                Get Started
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -84,22 +113,41 @@ export default function Navbar() {
                 <span className="block py-1.5">{item.label}</span>
               </NavLink>
             ))}
-            <div className="mt-2 flex gap-2 border-t border-slate-100 pt-3">
-              <Link
-                to="/login"
-                onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700"
-              >
-                Log in
-              </Link>
-              <Link
-                to="/register"
-                onClick={() => setMenuOpen(false)}
-                className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white"
-              >
-                Get Started
-              </Link>
-            </div>
+
+            {isAuthenticated ? (
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <div className="text-xs">
+                  <span className="font-medium text-slate-900">{user.name}</span>{' '}
+                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 capitalize">
+                    {user.role}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
+                >
+                  Log out
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2 flex gap-2 border-t border-slate-100 pt-3">
+                <Link
+                  to="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white"
+                >
+                  Get Started
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}

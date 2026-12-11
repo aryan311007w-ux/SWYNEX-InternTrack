@@ -1,10 +1,14 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
 import MainLayout from './layouts/MainLayout.jsx';
-import HomePage from './pages/HomePage.jsx';
-import JobsPage from './pages/JobsPage.jsx';
 import CandidateDashboardPage from './pages/CandidateDashboardPage.jsx';
+import HomePage from './pages/HomePage.jsx';
+import JobDetailsPage from './pages/JobDetailsPage.jsx';
+import JobsPage from './pages/JobsPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 import RecruiterDashboardPage from './pages/RecruiterDashboardPage.jsx';
-import AuthPreviewPage from './pages/AuthPreviewPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
 
 export default function App() {
   return (
@@ -12,11 +16,26 @@ export default function App() {
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/jobs" element={<JobsPage />} />
-        <Route path="/candidate/dashboard" element={<CandidateDashboardPage />} />
-        <Route path="/recruiter/dashboard" element={<RecruiterDashboardPage />} />
-        <Route path="/login" element={<AuthPreviewPage mode="login" />} />
-        <Route path="/register" element={<AuthPreviewPage mode="register" />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="/jobs/:id" element={<JobDetailsPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/candidate/dashboard"
+          element={
+            <ProtectedRoute>
+              <CandidateDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/recruiter/dashboard"
+          element={
+            <ProtectedRoute>
+              <RecruiterDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

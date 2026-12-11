@@ -1,8 +1,12 @@
-export default function JobCard({ job, actionLabel = 'View Details', onAction }) {
+import { Link } from 'react-router-dom';
+
+export default function JobCard({ job, actionLabel = 'View Details', to, onAction }) {
   const tags = job.requirements?.length ? job.requirements : job.skills || [];
   const statusLabel = job.status || (job.isActive ? 'Open' : 'Closed');
   const isOpen = statusLabel === 'Open';
   const postedLabel = job.createdAt ? String(job.createdAt).slice(0, 10) : 'Recently';
+  const jobId = job._id || job.id;
+  const targetPath = to || (job._id ? `/jobs/${jobId}` : null);
 
   return (
     <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-2xs transition hover:border-indigo-200 hover:shadow-sm">
@@ -42,21 +46,30 @@ export default function JobCard({ job, actionLabel = 'View Details', onAction })
           {job.description}
         </p>
 
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {tags.map((item) => (
-            <span
-              key={item}
-              className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
-            >
-              {item}
-            </span>
-          ))}
-        </div>
+        {tags.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {tags.map((item) => (
+              <span
+                key={item}
+                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+              >
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
         <span>Posted {postedLabel}</span>
-        {onAction ? (
+        {targetPath ? (
+          <Link
+            to={targetPath}
+            className="font-medium text-indigo-600 hover:text-indigo-700"
+          >
+            {actionLabel} →
+          </Link>
+        ) : onAction ? (
           <button
             type="button"
             onClick={() => onAction(job)}
