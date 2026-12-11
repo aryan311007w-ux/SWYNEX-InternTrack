@@ -1,27 +1,25 @@
 openapi: 3.0.3
 info:
   title: InternTrack – Recruitment Portal API
-  version: 2.0.0
+  version: 4.0.0
   description: >
-    REST API specification for InternTrack, a MERN-stack recruitment portal
-    connecting candidates and recruiters (SWYNEX Full Stack Developer Internship – Task 2).
-    Implemented in Task 2: System Health (/api/health), Jobs CRUD (/api/jobs, /api/jobs/{id}),
-    and Authentication (/api/auth/register, /api/auth/login, /api/auth/me).
-    Planned for Task 3: Application workflow endpoints (/api/jobs/{id}/applications,
-    /api/applications/me, /api/applications/{id}/status).
+    Complete REST API specification for InternTrack, a MERN-stack recruitment portal
+    connecting candidates and recruiters (SWYNEX Full Stack Developer Internship – Task 4).
+    All Authentication, Jobs CRUD, and Application workflow endpoints are implemented with
+    MongoDB persistence, JWT verification, role-based access control, and ownership checks.
 servers:
   - url: http://localhost:5000/api
     description: Local development server
 
 tags:
   - name: System
-    description: Service and database health endpoints (Implemented)
-  - name: Jobs
-    description: Job listings CRUD with MongoDB persistence and filtering (Implemented)
+    description: Service and database health endpoints
   - name: Authentication
-    description: User registration, bcrypt password hashing, and JWT login (Implemented)
+    description: User registration, bcrypt password hashing, and JWT login
+  - name: Jobs
+    description: Public job browsing and recruiter-owned job management
   - name: Applications
-    description: Candidate applications and recruiter status management (Planned – Task 3)
+    description: Candidate application submission/withdrawal and recruiter status management
 
 components:
   securitySchemes:
@@ -53,10 +51,21 @@ components:
     ApplicationStatus:
       type: string
       enum:
-        - Applied
-        - Under Review
+        - Pending
+        - Reviewed
         - Shortlisted
         - Rejected
+        - Accepted
+        - Withdrawn
+
+    RecruiterUpdatableStatus:
+      type: string
+      enum:
+        - Pending
+        - Reviewed
+        - Shortlisted
+        - Rejected
+        - Accepted
 
     UserSummary:
       type: object
@@ -68,14 +77,11 @@ components:
       properties:
         id:
           type: string
-          example: 665f1a2b3c4d5e6f7a8b9c0d
         name:
           type: string
-          example: Aarav Sharma
         email:
           type: string
           format: email
-          example: aarav@example.com
         role:
           $ref: '#/components/schemas/UserRole'
         createdAt:
@@ -100,40 +106,28 @@ components:
       properties:
         _id:
           type: string
-          example: 665f2b3c4d5e6f7a8b9c0d1e
         title:
           type: string
-          example: Backend Developer Intern
         company:
           type: string
-          example: Swynex Labs
         location:
           type: string
-          example: Remote
         description:
           type: string
-          example: Build Express REST APIs and Mongoose schemas for InternTrack.
         salary:
           type: number
           minimum: 0
-          example: 20000
         jobType:
           $ref: '#/components/schemas/JobType'
         requirements:
           type: array
           items:
             type: string
-          example:
-            - Node.js
-            - Express.js
-            - MongoDB
         status:
           $ref: '#/components/schemas/JobStatus'
         createdBy:
           type: string
           nullable: true
-          description: Optional ObjectId of authenticated creator
-          example: null
         createdAt:
           type: string
           format: date-time
@@ -144,32 +138,26 @@ components:
     Application:
       type: object
       required:
-        - id
+        - _id
         - jobId
         - candidateId
         - resumeUrl
         - status
-        - appliedAt
       properties:
-        id:
+        _id:
           type: string
-          example: 665f3c4d5e6f7a8b9c0d1e2f
         jobId:
           type: string
-          example: 665f2b3c4d5e6f7a8b9c0d1e
         candidateId:
           type: string
-          example: 665f1a2b3c4d5e6f7a8b9c0d
         resumeUrl:
           type: string
           format: uri
-          example: https://example.com/resumes/aarav-sharma.pdf
-        coverNote:
+        coverLetter:
           type: string
-          example: Built two full-stack MERN projects and eager to contribute.
         status:
           $ref: '#/components/schemas/ApplicationStatus'
-        appliedAt:
+        createdAt:
           type: string
           format: date-time
         updatedAt:
@@ -186,26 +174,20 @@ components:
       properties:
         page:
           type: integer
-          example: 1
         limit:
           type: integer
-          example: 20
         totalItems:
           type: integer
-          example: 12
         totalPages:
           type: integer
-          example: 1
 
     ErrorDetail:
       type: object
       properties:
         field:
           type: string
-          example: salary
         message:
           type: string
-          example: Salary must be a finite number greater than or equal to 0
 
     ErrorResponse:
       type: object
@@ -224,10 +206,8 @@ components:
           properties:
             code:
               type: string
-              example: VALIDATION_ERROR
             message:
               type: string
-              example: Request validation failed
             details:
               type: array
               items:
@@ -239,23 +219,22 @@ components:
         - name
         - email
         - password
-        - role
       properties:
         name:
           type: string
           minLength: 2
           maxLength: 80
-          example: Aarav Sharma
         email:
           type: string
           format: email
-          example: aarav@example.com
         password:
           type: string
           minLength: 8
-          example: StrongPassword123!
         role:
           $ref: '#/components/schemas/UserRole'
+        inviteCode:
+          type: string
+          description: Required when role is recruiter
 
     LoginRequest:
       type: object
@@ -266,10 +245,8 @@ components:
         email:
           type: string
           format: email
-          example: aarav@example.com
         password:
           type: string
-          example: StrongPassword123!
 
     AuthResponse:
       type: object
@@ -288,7 +265,6 @@ components:
           properties:
             token:
               type: string
-              example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
             user:
               $ref: '#/components/schemas/UserSummary'
 
@@ -302,39 +278,21 @@ components:
       properties:
         title:
           type: string
-          minLength: 2
-          maxLength: 120
-          example: Backend Developer Intern
         company:
           type: string
-          minLength: 2
-          maxLength: 100
-          example: Swynex Labs
         location:
           type: string
-          minLength: 2
-          maxLength: 100
-          example: Remote
         description:
           type: string
-          minLength: 10
-          maxLength: 5000
-          example: Build Express REST APIs and Mongoose schemas for InternTrack.
         salary:
           type: number
           minimum: 0
-          default: 0
-          example: 20000
         jobType:
           $ref: '#/components/schemas/JobType'
         requirements:
           type: array
           items:
             type: string
-          example:
-            - Node.js
-            - Express.js
-            - MongoDB
         status:
           $ref: '#/components/schemas/JobStatus'
 
@@ -364,16 +322,17 @@ components:
     CreateApplicationRequest:
       type: object
       required:
+        - jobId
         - resumeUrl
       properties:
+        jobId:
+          type: string
         resumeUrl:
           type: string
           format: uri
-          example: https://example.com/resumes/aarav-sharma.pdf
-        coverNote:
+        coverLetter:
           type: string
-          maxLength: 1500
-          example: Built two full-stack MERN projects and eager to contribute.
+          maxLength: 2000
 
     UpdateApplicationStatusRequest:
       type: object
@@ -381,56 +340,21 @@ components:
         - status
       properties:
         status:
-          $ref: '#/components/schemas/ApplicationStatus'
+          $ref: '#/components/schemas/RecruiterUpdatableStatus'
 
 paths:
   /health:
     get:
-      tags:
-        - System
+      tags: [System]
       summary: Service and database health check
-      description: Returns Express API status, MongoDB connection status, environment, uptime, and timestamp.
       responses:
         '200':
-          description: Service is healthy
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    type: object
-                    properties:
-                      status:
-                        type: string
-                        example: ok
-                      service:
-                        type: string
-                        example: InternTrack API
-                      environment:
-                        type: string
-                        example: development
-                      database:
-                        type: string
-                        enum:
-                          - connected
-                          - disconnected
-                        example: connected
-                      uptimeSeconds:
-                        type: number
-                        example: 12.4
-                      timestamp:
-                        type: string
-                        format: date-time
+          description: Service status and MongoDB connection state
 
   /auth/register:
     post:
-      tags:
-        - Authentication
-      summary: Register a new candidate or recruiter
+      tags: [Authentication]
+      summary: Register a candidate (default) or recruiter (with valid inviteCode)
       requestBody:
         required: true
         content:
@@ -439,7 +363,7 @@ paths:
               $ref: '#/components/schemas/RegisterRequest'
       responses:
         '201':
-          description: User registered successfully
+          description: Registered successfully
           content:
             application/json:
               schema:
@@ -450,14 +374,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: Email already registered
+        '403':
+          description: Recruiter registration restricted without valid inviteCode
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '503':
-          description: Database unavailable
+        '409':
+          description: Email already exists
           content:
             application/json:
               schema:
@@ -465,8 +389,7 @@ paths:
 
   /auth/login:
     post:
-      tags:
-        - Authentication
+      tags: [Authentication]
       summary: Log in with email and password
       requestBody:
         required: true
@@ -476,19 +399,13 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Authentication successful
+          description: Authenticated successfully
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
-        '400':
-          description: Validation error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Invalid email or password
+          description: Invalid credentials
           content:
             application/json:
               schema:
@@ -496,36 +413,20 @@ paths:
 
   /auth/me:
     get:
-      tags:
-        - Authentication
-      summary: Get authenticated user profile
+      tags: [Authentication]
+      summary: Get current authenticated user profile
       security:
         - BearerAuth: []
       responses:
         '200':
-          description: Current user profile
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    $ref: '#/components/schemas/UserSummary'
+          description: User profile
         '401':
-          description: Missing or invalid JWT token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
 
   /jobs:
     get:
-      tags:
-        - Jobs
-      summary: List jobs with filtering and pagination
+      tags: [Jobs]
+      summary: List public jobs with filtering and pagination
       parameters:
         - name: status
           in: query
@@ -541,58 +442,24 @@ paths:
             type: string
         - name: search
           in: query
-          description: Case-insensitive keyword search on title, company, description, or requirements
           schema:
             type: string
         - name: page
           in: query
           schema:
             type: integer
-            minimum: 1
-            default: 1
         - name: limit
           in: query
           schema:
             type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
       responses:
         '200':
-          description: List of jobs
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  count:
-                    type: integer
-                    example: 2
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Job'
-                  pagination:
-                    $ref: '#/components/schemas/PaginationMeta'
-        '400':
-          description: Invalid query filter value
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '503':
-          description: Database unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          description: Paginated jobs
     post:
-      tags:
-        - Jobs
-      summary: Create a new job listing
+      tags: [Jobs]
+      summary: Create a new job listing (Recruiter only)
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -601,29 +468,27 @@ paths:
               $ref: '#/components/schemas/CreateJobRequest'
       responses:
         '201':
-          description: Job created and persisted in MongoDB
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    $ref: '#/components/schemas/Job'
+          description: Job created
         '400':
-          description: Validation error (missing fields, negative salary, invalid jobType/status)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '503':
-          description: Database unavailable
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          description: Validation error
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (recruiter role required)
+
+  /jobs/my:
+    get:
+      tags: [Jobs]
+      summary: List jobs owned by authenticated recruiter with application counts
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Recruiter jobs and summary stats
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
 
   /jobs/{id}:
     parameters:
@@ -633,38 +498,20 @@ paths:
         schema:
           type: string
     get:
-      tags:
-        - Jobs
-      summary: Retrieve a single job by ID
+      tags: [Jobs]
+      summary: Get single job details
       responses:
         '200':
           description: Job details
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    $ref: '#/components/schemas/Job'
         '400':
-          description: Invalid MongoDB ObjectId format
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          description: Invalid ID
         '404':
           description: Job not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
     put:
-      tags:
-        - Jobs
-      summary: Update an existing job listing
+      tags: [Jobs]
+      summary: Update an owned job listing (Owner recruiter only)
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -673,33 +520,16 @@ paths:
               $ref: '#/components/schemas/UpdateJobRequest'
       responses:
         '200':
-          description: Updated job document
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    $ref: '#/components/schemas/Job'
-        '400':
-          description: Validation error or invalid ObjectId
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          description: Job updated
+        '403':
+          description: Forbidden
         '404':
           description: Job not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
     patch:
-      tags:
-        - Jobs
-      summary: Partially update an existing job listing (alias of PUT)
+      tags: [Jobs]
+      summary: Partially update an owned job listing (Owner recruiter only)
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -708,77 +538,48 @@ paths:
               $ref: '#/components/schemas/UpdateJobRequest'
       responses:
         '200':
-          description: Updated job document
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  data:
-                    $ref: '#/components/schemas/Job'
-        '400':
-          description: Validation error or invalid ObjectId
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          description: Job updated
+        '403':
+          description: Forbidden
         '404':
           description: Job not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
     delete:
-      tags:
-        - Jobs
-      summary: Delete an existing job listing
+      tags: [Jobs]
+      summary: Delete an owned job listing and its applications (Owner recruiter only)
+      security:
+        - BearerAuth: []
       responses:
         '200':
           description: Job deleted
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: Job deleted successfully
-                  data:
-                    type: object
-                    properties:
-                      deletedId:
-                        type: string
-        '400':
-          description: Invalid MongoDB ObjectId format
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
         '404':
           description: Job not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
 
-  /jobs/{id}/applications:
+  /jobs/{jobId}/applications:
     parameters:
-      - name: id
+      - name: jobId
         in: path
         required: true
-        description: Job ID
         schema:
           type: string
+    get:
+      tags: [Applications]
+      summary: List applications for an owned job (Owner recruiter only)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of applications for the job
+        '403':
+          description: Forbidden
+        '404':
+          description: Job not found
+
+  /applications:
     post:
-      tags:
-        - Applications
-      summary: Apply for a job (Planned – Task 3, currently returns 501)
+      tags: [Applications]
+      summary: Submit a job application (Candidate only, prevents duplicates)
       security:
         - BearerAuth: []
       requestBody:
@@ -788,53 +589,77 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateApplicationRequest'
       responses:
-        '501':
-          description: Planned for Task 3 implementation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-    get:
-      tags:
-        - Applications
-      summary: List applicants for a job (Planned – Task 3, currently returns 501)
-      security:
-        - BearerAuth: []
-      responses:
-        '501':
-          description: Planned for Task 3 implementation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '201':
+          description: Application submitted
+        '400':
+          description: Validation error or job closed
+        '403':
+          description: Forbidden (candidate role required)
+        '409':
+          description: Duplicate application
 
-  /applications/me:
+  /applications/my:
     get:
-      tags:
-        - Applications
-      summary: Get current candidate's application history (Planned – Task 3, currently returns 501)
+      tags: [Applications]
+      summary: Get authenticated candidate's own applications
       security:
         - BearerAuth: []
       responses:
-        '501':
-          description: Planned for Task 3 implementation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '200':
+          description: Candidate applications
+        '403':
+          description: Forbidden
+
+  /applications/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [Applications]
+      summary: Get single application (Owning candidate or owning job recruiter only)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Application details
+        '403':
+          description: Forbidden
+        '404':
+          description: Application not found
+
+  /applications/{id}/withdraw:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [Applications]
+      summary: Withdraw own application (Owning candidate only)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Application withdrawn
+        '400':
+          description: Already withdrawn or accepted
+        '403':
+          description: Forbidden
 
   /applications/{id}/status:
     parameters:
       - name: id
         in: path
         required: true
-        description: Application ID
         schema:
           type: string
     patch:
-      tags:
-        - Applications
-      summary: Update application status (Planned – Task 3, currently returns 501)
+      tags: [Applications]
+      summary: Update application status (Owner job recruiter only)
       security:
         - BearerAuth: []
       requestBody:
@@ -844,9 +669,11 @@ paths:
             schema:
               $ref: '#/components/schemas/UpdateApplicationStatusRequest'
       responses:
-        '501':
-          description: Planned for Task 3 implementation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '200':
+          description: Status updated
+        '400':
+          description: Invalid status
+        '403':
+          description: Forbidden
+        '404':
+          description: Application not found

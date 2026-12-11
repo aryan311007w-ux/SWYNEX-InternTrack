@@ -1,18 +1,30 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import ErrorMessage from '../components/ErrorMessage.jsx';
+import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import MockDataBanner from '../components/MockDataBanner.jsx';
 import SkeletonLoader from '../components/SkeletonLoader.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { MOCK_JOBS } from '../data/mockData.js';
+import { applyToJob } from '../services/applicationService.js';
 import { getJobById } from '../services/jobService.js';
 
 export default function JobDetailsPage() {
   const { id } = useParams();
+  const location = useLocation();
+  const { user, isAuthenticated } = useAuth();
+
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isMock, setIsMock] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [resumeUrl, setResumeUrl] = useState('');
+  const [coverLetter, setCoverLetter] = useState('');
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState(null);
+  const [appliedApp, setAppliedApp] = useState(null);
 
   useEffect(() => {
     const mockMatch = MOCK_JOBS.find((item) => item.id === id);
@@ -50,6 +62,40 @@ export default function JobDetailsPage() {
     loadJob();
     return () => controller.abort();
   }, [id, reloadKey]);
+
+  async function handleApply(event) {
+    event.preventDefault();
+    if (applying || !job?._id) return;
+
+    const trimmedResume = resumeUrl.trim();
+    if (!/^https?:\/\/.+/i.test(trimmedResume)) {
+      setApplyError({
+        message: 'Please provide a valid Resume URL starting with http:// or https://',
+      });
+      return;
+    }
+
+    setApplying(true);
+    setApplyError(null);
+
+    try {
+      const created = await applyToJob({
+        jobId: job._id,
+        resumeUrl: trimmedResume,
+        coverLetter: coverLetter.trim(),
+      });
+      setAppliedApp(created);
+      setResumeUrl('');
+      setCoverLetter('');
+    } catch (err) {
+      setApplyError({
+        message: err?.message || 'Unable to submit your application.',
+        details: err?.details || [],
+      });
+    } finally {
+      setApplying(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -94,7 +140,7 @@ export default function JobDetailsPage() {
         <MockDataBanner
           screenName="Job Details Preview"
           badge="Demo Mock Data"
-          message="Displaying static mock job details for preview."
+          message="Displaying static mock job details. Live applications require a real backend job."
         />
       )}
 
@@ -157,27 +203,125 @@ export default function JobDetailsPage() {
           )}
         </section>
 
-        <section className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          {isOpen ? (
+        <section className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5">
+          {!isOpen ? (
+            <p className="text-sm font-medium text-slate-700">
+              This job listing is currently closed and no longer accepting applications.
+            </p>
+          ) : isMock ? (
+            <p className="text-xs text-slate-600">
+              This is a demo mock listing. Connect to the live backend to submit applications.
+            </p>
+          ) : !isAuthenticated ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Interested in this position?
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Sign in or register as a candidate to submit your application.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Link
+                  to="/login"
+                  state={{ from: location }}
+                  className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+                >
+                  Sign In to Apply
+                </Link>
+                <Link
+                  to="/register"
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Register
+                </Link>
+              </div>
+            </div>
+          ) : user?.role !== 'candidate' ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-600">
+                You are signed in as a <span className="font-semibold">Recruiter</span>. Only candidate accounts can submit job applications.
+              </p>
+              <Link
+                to="/recruiter/dashboard"
+                className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Open Recruiter Dashboard
+              </Link>
+            </div>
+          ) : appliedApp ? (
+            <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+              <p className="font-semibold">Application submitted successfully!</p>
+              <p className="text-xs text-emerald-800">
+                Current status: <span className="font-semibold">{appliedApp.status}</span>. You can track or withdraw this application anytime.
+              </p>
+              <Link
+                to="/candidate/applications"
+                className="inline-block rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800"
+              >
+                View My Applications →
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleApply} className="space-y-4" noValidate>
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Apply for this role</h3>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Online application submission (`POST /api/jobs/:id/applications`) is planned for a later phase and is not yet enabled on the backend.
+                  Provide a link to your resume and an optional cover letter. Duplicate applications are prevented automatically.
                 </p>
               </div>
+
+              {applyError && (
+                <ErrorMessage
+                  title="Unable to apply"
+                  message={applyError.message}
+                  details={applyError.details}
+                />
+              )}
+
+              <div>
+                <label htmlFor="apply-resume" className="block text-xs font-medium text-slate-700">
+                  Resume URL *
+                </label>
+                <input
+                  id="apply-resume"
+                  type="url"
+                  required
+                  disabled={applying}
+                  value={resumeUrl}
+                  onChange={(e) => {
+                    setResumeUrl(e.target.value);
+                    if (applyError) setApplyError(null);
+                  }}
+                  placeholder="https://example.com/your-resume.pdf"
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-100"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="apply-cover" className="block text-xs font-medium text-slate-700">
+                  Cover Letter (optional)
+                </label>
+                <textarea
+                  id="apply-cover"
+                  rows={3}
+                  disabled={applying}
+                  value={coverLetter}
+                  onChange={(e) => setCoverLetter(e.target.value)}
+                  placeholder="Share why you are a great fit for this role..."
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-100"
+                />
+              </div>
+
               <button
-                type="button"
-                disabled
-                className="cursor-not-allowed rounded-lg bg-slate-300 px-4 py-2 text-xs font-medium text-slate-700"
+                type="submit"
+                disabled={applying}
+                className="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Applications Coming Soon
+                {applying ? <LoadingSpinner size="sm" label="Submitting..." /> : 'Submit Application'}
               </button>
-            </div>
-          ) : (
-            <p className="text-xs font-medium text-slate-700">
-              This job listing is currently closed and no longer accepting applications.
-            </p>
+            </form>
           )}
         </section>
       </article>

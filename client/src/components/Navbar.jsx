@@ -1,13 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-
-const NAV_LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/jobs', label: 'Jobs' },
-  { to: '/candidate/dashboard', label: 'Candidate Dashboard' },
-  { to: '/recruiter/dashboard', label: 'Recruiter Dashboard' },
-];
 
 function navLinkClass({ isActive }) {
   return `text-sm font-medium transition-colors ${
@@ -21,6 +14,35 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+
+  const navLinks = useMemo(() => {
+    const base = [
+      { to: '/', label: 'Home' },
+      { to: '/jobs', label: 'Jobs' },
+    ];
+
+    if (user?.role === 'recruiter') {
+      return [
+        ...base,
+        { to: '/recruiter/dashboard', label: 'Recruiter Dashboard' },
+        { to: '/recruiter/jobs/new', label: 'Post a Job' },
+      ];
+    }
+
+    if (user?.role === 'candidate') {
+      return [
+        ...base,
+        { to: '/candidate/dashboard', label: 'Dashboard' },
+        { to: '/candidate/applications', label: 'My Applications' },
+      ];
+    }
+
+    return [
+      ...base,
+      { to: '/candidate/dashboard', label: 'Candidate' },
+      { to: '/recruiter/dashboard', label: 'Recruiter' },
+    ];
+  }, [user?.role]);
 
   function handleLogout() {
     logout();
@@ -41,7 +63,7 @@ export default function Navbar() {
         </Link>
 
         <nav className="hidden items-center gap-6 md:flex">
-          {NAV_LINKS.map((item) => (
+          {navLinks.map((item) => (
             <NavLink key={item.to} to={item.to} className={navLinkClass} end={item.to === '/'}>
               {item.label}
             </NavLink>
@@ -102,7 +124,7 @@ export default function Navbar() {
       {menuOpen && (
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
           <div className="flex flex-col gap-2">
-            {NAV_LINKS.map((item) => (
+            {navLinks.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

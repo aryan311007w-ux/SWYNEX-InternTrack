@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Application from '../models/Application.js';
 import Job, { JOB_STATUSES, JOB_TYPES } from '../models/Job.js';
 import { AppError } from '../middleware/errorHandler.js';
 
@@ -20,6 +21,16 @@ function escapeRegex(value) {
 function validateJobIdOrThrow(id) {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError(400, 'INVALID_ID', `Invalid job ID format: ${id}`);
+  }
+}
+
+function ensureJobOwnership(job, userId) {
+  if (!job.createdBy || !job.createdBy.equals(userId)) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'You do not have permission to modify or manage this job listing'
+    );
   }
 }
 
@@ -82,14 +93,12 @@ function extractJobPayload(body, { isUpdate = false } = {}) {
 
 /**
  * POST /api/jobs
- * Create and persist a new job listing in MongoDB.
+ * Create and persist a new job listing owned by the authenticated recruiter.
  */
 export async function createJob(req, res, next) {
   try {
     const payload = extractJobPayload(req.body, { isUpdate: false });
-    if (req.user?._id) {
-      payload.createdBy = req.user._id;
-    }
+    payload.createdBy = req.user._id;
 
     const job = await Job.create(payload);
 
@@ -104,7 +113,7 @@ export async function createJob(req, res, next) {
 
 /**
  * GET /api/jobs
- * Retrieve jobs with optional filtering (status, jobType, location, search) and pagination.
+ * Retrieve public job listings with filtering and pagination.
  */
 export async function getAllJobs(req, res, next) {
   try {
@@ -177,6 +186,48 @@ export async function getAllJobs(req, res, next) {
 }
 
 /**
+ * GET /api/jobs/my
+ * Retrieve jobs created by the authenticated recruiter along with application counts.
+ */
+export async function getMyJobs(req, res, next) {
+  try {
+    const jobs = await Job.find({ createdBy: req.user._id }).sort({ createdAt: -1 }).lean();
+    const jobIds = jobs.map((job) => job._id);
+
+    const counts = jobIds.length
+      ? await Application.aggregate([
+          { $match: { jobId: { $in: jobIds } } },
+          { $group: { _id: '$jobId', count: { $sum: 1 } } },
+        ])
+      : [];
+
+    const countMap = new Map(counts.map((item) => [item._id.toString(), item.count]));
+    const enrichedJobs = jobs.map((job) => ({
+      ...job,
+      applicationCount: countMap.get(job._id.toString()) || 0,
+    }));
+
+    const totalApplications = enrichedJobs.reduce(
+      (sum, item) => sum + item.applicationCount,
+      0
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: enrichedJobs,
+      stats: {
+        totalJobs: enrichedJobs.length,
+        openJobs: enrichedJobs.filter((j) => j.status === 'Open').length,
+        closedJobs: enrichedJobs.filter((j) => j.status === 'Closed').length,
+        totalApplications,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
  * GET /api/jobs/:id
  * Retrieve a single job by MongoDB ObjectId.
  */
@@ -201,12 +252,19 @@ export async function getJobById(req, res, next) {
 
 /**
  * PUT /api/jobs/:id (and PATCH /api/jobs/:id)
- * Update an existing job with schema validation.
+ * Update an existing job owned by the authenticated recruiter.
  */
 export async function updateJob(req, res, next) {
   try {
     const { id } = req.params;
     validateJobIdOrThrow(id);
+
+    const existingJob = await Job.findById(id);
+    if (!existingJob) {
+      return next(new AppError(404, 'JOB_NOT_FOUND', `Job not found for id: ${id}`));
+    }
+
+    ensureJobOwnership(existingJob, req.user._id);
 
     const updates = extractJobPayload(req.body, { isUpdate: true });
 
@@ -215,10 +273,6 @@ export async function updateJob(req, res, next) {
       runValidators: true,
       context: 'query',
     });
-
-    if (!updatedJob) {
-      return next(new AppError(404, 'JOB_NOT_FOUND', `Job not found for id: ${id}`));
-    }
 
     return res.status(200).json({
       success: true,
@@ -231,23 +285,30 @@ export async function updateJob(req, res, next) {
 
 /**
  * DELETE /api/jobs/:id
- * Delete an existing job from MongoDB.
+ * Delete an existing job owned by the authenticated recruiter and its applications.
  */
 export async function deleteJob(req, res, next) {
   try {
     const { id } = req.params;
     validateJobIdOrThrow(id);
 
-    const deletedJob = await Job.findByIdAndDelete(id);
-    if (!deletedJob) {
+    const existingJob = await Job.findById(id);
+    if (!existingJob) {
       return next(new AppError(404, 'JOB_NOT_FOUND', `Job not found for id: ${id}`));
     }
+
+    ensureJobOwnership(existingJob, req.user._id);
+
+    await Promise.all([
+      Job.findByIdAndDelete(id),
+      Application.deleteMany({ jobId: id }),
+    ]);
 
     return res.status(200).json({
       success: true,
       message: 'Job deleted successfully',
       data: {
-        deletedId: deletedJob._id,
+        deletedId: existingJob._id,
       },
     });
   } catch (err) {

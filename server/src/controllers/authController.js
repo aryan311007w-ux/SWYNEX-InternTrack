@@ -31,11 +31,11 @@ function serializeUser(user) {
 
 /**
  * POST /api/auth/register
- * Register a new candidate or recruiter with bcrypt-hashed password.
+ * Register a candidate (default) or a recruiter when a valid inviteCode is supplied.
  */
 export async function register(req, res, next) {
   try {
-    const { name, email, password, role } = req.body || {};
+    const { name, email, password, role = 'candidate', inviteCode } = req.body || {};
 
     if (!password || typeof password !== 'string' || password.length < 8) {
       return next(
@@ -45,7 +45,7 @@ export async function register(req, res, next) {
       );
     }
 
-    if (!role || !USER_ROLES.includes(role)) {
+    if (!USER_ROLES.includes(role)) {
       return next(
         new AppError(
           400,
@@ -54,6 +54,18 @@ export async function register(req, res, next) {
           [{ field: 'role', message: `Role must be one of: ${USER_ROLES.join(', ')}` }]
         )
       );
+    }
+
+    if (role === 'recruiter') {
+      if (!env.recruiterInviteCode || inviteCode !== env.recruiterInviteCode) {
+        return next(
+          new AppError(
+            403,
+            'RECRUITER_REGISTRATION_RESTRICTED',
+            'Recruiter registration requires a valid recruiter invite code'
+          )
+        );
+      }
     }
 
     const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';

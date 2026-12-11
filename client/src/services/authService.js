@@ -1,12 +1,17 @@
 import { apiRequest, clearStoredToken, setStoredToken } from './api.js';
 
 /**
- * Register a new candidate or recruiter account.
+ * Register a candidate (default) or a recruiter when an inviteCode is provided.
  */
-export async function registerUser({ name, email, password, role }) {
+export async function registerUser({ name, email, password, role = 'candidate', inviteCode }) {
+  const body = { name, email, password, role };
+  if (role === 'recruiter' && inviteCode) {
+    body.inviteCode = inviteCode;
+  }
+
   const payload = await apiRequest('/auth/register', {
     method: 'POST',
-    body: { name, email, password, role },
+    body,
   });
 
   if (payload?.data?.token) {

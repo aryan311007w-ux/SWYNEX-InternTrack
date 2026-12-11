@@ -11,7 +11,8 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('candidate');
+  const [isRecruiter, setIsRecruiter] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
@@ -40,6 +41,10 @@ export default function RegisterPage() {
       setError({ message: 'Password must be at least 8 characters long.' });
       return;
     }
+    if (isRecruiter && !inviteCode.trim()) {
+      setError({ message: 'Recruiter invite code is required to register as a recruiter.' });
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -49,7 +54,8 @@ export default function RegisterPage() {
         name: trimmedName,
         email: trimmedEmail,
         password,
-        role,
+        role: isRecruiter ? 'recruiter' : 'candidate',
+        inviteCode: isRecruiter ? inviteCode.trim() : undefined,
       });
       const destination =
         createdUser.role === 'recruiter'
@@ -69,9 +75,9 @@ export default function RegisterPage() {
   return (
     <div className="mx-auto max-w-md py-6">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8">
-        <h1 className="text-xl font-bold text-slate-900">Create an InternTrack account</h1>
+        <h1 className="text-xl font-bold text-slate-900">Create your InternTrack account</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Register as a candidate or recruiter to get started.
+          Sign up as a candidate to apply for jobs and track your applications.
         </p>
 
         <div className="mt-5">
@@ -143,20 +149,43 @@ export default function RegisterPage() {
             />
           </div>
 
-          <div>
-            <label htmlFor="reg-role" className="block text-xs font-medium text-slate-700">
-              Account Role
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={isRecruiter}
+                disabled={submitting}
+                onChange={(e) => {
+                  setIsRecruiter(e.target.checked);
+                  if (error) setError(null);
+                }}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              Registering as a Recruiter? (Requires invite code)
             </label>
-            <select
-              id="reg-role"
-              disabled={submitting}
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
-            >
-              <option value="candidate">Candidate</option>
-              <option value="recruiter">Recruiter</option>
-            </select>
+
+            {isRecruiter && (
+              <div className="mt-3">
+                <label
+                  htmlFor="reg-invite-code"
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  Recruiter Invite Code
+                </label>
+                <input
+                  id="reg-invite-code"
+                  type="password"
+                  disabled={submitting}
+                  value={inviteCode}
+                  onChange={(e) => {
+                    setInviteCode(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="Enter recruiter invite code"
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50"
+                />
+              </div>
+            )}
           </div>
 
           <button
@@ -166,8 +195,10 @@ export default function RegisterPage() {
           >
             {submitting ? (
               <LoadingSpinner size="sm" label="Creating account..." />
+            ) : isRecruiter ? (
+              'Create Recruiter Account'
             ) : (
-              'Create Account'
+              'Create Candidate Account'
             )}
           </button>
         </form>

@@ -1,7 +1,7 @@
 import { apiRequest } from './api.js';
 
 /**
- * Fetch paginated and filtered jobs from GET /api/jobs.
+ * Fetch paginated and filtered public jobs from GET /api/jobs.
  */
 export async function getJobs(params = {}, signal) {
   const query = new URLSearchParams();
@@ -26,6 +26,26 @@ export async function getJobs(params = {}, signal) {
 }
 
 /**
+ * Fetch jobs owned by the authenticated recruiter from GET /api/jobs/my.
+ */
+export async function getMyJobs(signal) {
+  const payload = await apiRequest('/jobs/my', {
+    method: 'GET',
+    auth: true,
+    signal,
+  });
+  return {
+    jobs: Array.isArray(payload.data) ? payload.data : [],
+    stats: payload.stats || {
+      totalJobs: 0,
+      openJobs: 0,
+      closedJobs: 0,
+      totalApplications: 0,
+    },
+  };
+}
+
+/**
  * Fetch a single job by ID from GET /api/jobs/:id.
  */
 export async function getJobById(id, signal) {
@@ -34,7 +54,7 @@ export async function getJobById(id, signal) {
 }
 
 /**
- * Create a new job via POST /api/jobs (attaches JWT when available).
+ * Create a new job via POST /api/jobs (recruiter JWT required).
  */
 export async function createJob(jobData) {
   const payload = await apiRequest('/jobs', {

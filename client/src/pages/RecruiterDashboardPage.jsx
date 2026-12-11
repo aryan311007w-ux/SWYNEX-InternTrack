@@ -1,47 +1,53 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorMessage from '../components/ErrorMessage.jsx';
-import JobForm from '../components/JobForm.jsx';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import SkeletonLoader from '../components/SkeletonLoader.jsx';
 import StatCard from '../components/StatCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { createJob, deleteJob, getJobs, updateJob } from '../services/jobService.js';
+import { deleteJob, getMyJobs, updateJob } from '../services/jobService.js';
 
 export default function RecruiterDashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [jobs, setJobs] = useState([]);
+  const [stats, setStats] = useState({
+    totalJobs: 0,
+    openJobs: 0,
+    closedJobs: 0,
+    totalApplications: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
-
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingJob, setEditingJob] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState(null);
 
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
   const [actionError, setActionError] = useState(null);
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState(
+    () => location.state?.successMessage || ''
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
 
-    async function loadAllJobs() {
+    async function loadRecruiterJobs() {
       try {
-        const result = await getJobs({ limit: 100 }, controller.signal);
+        const result = await getMyJobs(controller.signal);
         setJobs(result.jobs);
+        setStats(result.stats);
       } catch (err) {
         if (err?.isAborted) return;
         setLoadError({
-          message: err?.message || 'Unable to load job listings.',
+          message: err?.message || 'Unable to load your job listings.',
           details: err?.details || [],
         });
       } finally {
@@ -51,61 +57,9 @@ export default function RecruiterDashboardPage() {
       }
     }
 
-    loadAllJobs();
+    loadRecruiterJobs();
     return () => controller.abort();
   }, [reloadKey]);
-
-  const stats = useMemo(() => {
-    const total = jobs.length;
-    const open = jobs.filter((job) => job.status === 'Open').length;
-    const closed = jobs.filter((job) => job.status === 'Closed').length;
-    return { total, open, closed };
-  }, [jobs]);
-
-  const openCreateForm = useCallback(() => {
-    setEditingJob(null);
-    setFormError(null);
-    setActionError(null);
-    setSuccessMessage('');
-    setFormOpen(true);
-  }, []);
-
-  const openEditForm = useCallback((job) => {
-    setEditingJob(job);
-    setFormError(null);
-    setActionError(null);
-    setSuccessMessage('');
-    setFormOpen(true);
-  }, []);
-
-  async function handleFormSubmit(payload) {
-    setSubmitting(true);
-    setFormError(null);
-    setSuccessMessage('');
-
-    try {
-      if (editingJob?._id) {
-        const updated = await updateJob(editingJob._id, payload, { method: 'PUT' });
-        setJobs((prev) =>
-          prev.map((item) => (item._id === updated._id ? updated : item))
-        );
-        setSuccessMessage(`Updated "${updated.title}" successfully.`);
-      } else {
-        const created = await createJob(payload);
-        setJobs((prev) => [created, ...prev]);
-        setSuccessMessage(`Created "${created.title}" successfully.`);
-      }
-      setFormOpen(false);
-      setEditingJob(null);
-    } catch (err) {
-      setFormError({
-        message: err?.message || 'Failed to save job listing.',
-        details: err?.details || [],
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   async function handleToggleStatus(job) {
     if (statusUpdatingId) return;
@@ -121,8 +75,15 @@ export default function RecruiterDashboardPage() {
         { method: 'PATCH' }
       );
       setJobs((prev) =>
-        prev.map((item) => (item._id === updated._id ? updated : item))
+        prev.map((item) =>
+          item._id === updated._id ? { ...updated, applicationCount: item.applicationCount } : item
+        )
       );
+      setStats((prev) => ({
+        ...prev,
+        openJobs: prev.openJobs + (nextStatus === 'Open' ? 1 : -1),
+        closedJobs: prev.closedJobs + (nextStatus === 'Closed' ? 1 : -1),
+      }));
       setSuccessMessage(`Marked "${updated.title}" as ${updated.status}.`);
     } catch (err) {
       setActionError({
@@ -143,6 +104,19 @@ export default function RecruiterDashboardPage() {
     try {
       await deleteJob(deleteTarget._id);
       setJobs((prev) => prev.filter((item) => item._id !== deleteTarget._id));
+      setStats((prev) => ({
+        totalJobs: Math.max(0, prev.totalJobs - 1),
+        openJobs:
+          deleteTarget.status === 'Open' ? Math.max(0, prev.openJobs - 1) : prev.openJobs,
+        closedJobs:
+          deleteTarget.status === 'Closed'
+            ? Math.max(0, prev.closedJobs - 1)
+            : prev.closedJobs,
+        totalApplications: Math.max(
+          0,
+          prev.totalApplications - (deleteTarget.applicationCount || 0)
+        ),
+      }));
       setSuccessMessage(`Deleted "${deleteTarget.title}" successfully.`);
       setDeleteTarget(null);
     } catch (err) {
@@ -164,24 +138,17 @@ export default function RecruiterDashboardPage() {
             Recruiter Dashboard
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Signed in as <span className="font-medium text-slate-900">{user?.name}</span>. Create, edit, toggle, and delete job listings.
+            Signed in as <span className="font-medium text-slate-900">{user?.name}</span>. Manage your job postings and review applicants.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateForm}
+        <Link
+          to="/recruiter/jobs/new"
           className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-700"
         >
           + Create Job
-        </button>
+        </Link>
       </div>
-
-      {user?.role !== 'recruiter' && (
-        <div className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-xs text-slate-700">
-          Note: Your account role is <span className="font-semibold capitalize">{user?.role}</span>. The current backend API allows any authenticated user to manage jobs; strict recruiter-only role enforcement is planned for a later phase.
-        </div>
-      )}
 
       {successMessage && (
         <div
@@ -207,48 +174,18 @@ export default function RecruiterDashboardPage() {
         />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Total Jobs" value={stats.total} hint="In database" />
-        <StatCard label="Open Jobs" value={stats.open} hint="Accepting visibility" />
-        <StatCard label="Closed Jobs" value={stats.closed} hint="Marked closed" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Total Jobs" value={stats.totalJobs} hint="Created by you" />
+        <StatCard label="Open Jobs" value={stats.openJobs} hint="Accepting applications" />
+        <StatCard label="Closed Jobs" value={stats.closedJobs} hint="Marked closed" />
+        <StatCard label="Total Applications" value={stats.totalApplications} hint="Across your jobs" />
       </div>
-
-      {formOpen && (
-        <section className="rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">
-              {editingJob ? `Edit Job: ${editingJob.title}` : 'Create New Job Listing'}
-            </h2>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => {
-                setFormOpen(false);
-                setEditingJob(null);
-              }}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800"
-            >
-              Close
-            </button>
-          </div>
-          <JobForm
-            initialJob={editingJob}
-            submitting={submitting}
-            serverError={formError}
-            onSubmit={handleFormSubmit}
-            onCancel={() => {
-              setFormOpen(false);
-              setEditingJob(null);
-            }}
-          />
-        </section>
-      )}
 
       {loading ? (
         <SkeletonLoader variant="table" count={4} />
       ) : loadError ? (
         <ErrorMessage
-          title="Unable to load job listings"
+          title="Unable to load your job listings"
           message={loadError.message}
           details={loadError.details}
           onRetry={() => setReloadKey((k) => k + 1)}
@@ -256,15 +193,15 @@ export default function RecruiterDashboardPage() {
       ) : jobs.length === 0 ? (
         <EmptyState
           title="No job listings yet"
-          description="Create your first job posting to make it visible on the Jobs board."
+          description="Create your first job posting to start receiving candidate applications."
           actionLabel="+ Create Job"
-          onAction={openCreateForm}
+          onAction={() => navigate('/recruiter/jobs/new')}
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
           <div className="border-b border-slate-200 px-5 py-4">
             <h2 className="text-base font-semibold text-slate-900">
-              Managed Job Listings
+              Your Job Listings
             </h2>
           </div>
 
@@ -274,7 +211,7 @@ export default function RecruiterDashboardPage() {
                 <tr>
                   <th className="px-5 py-3">Role &amp; Company</th>
                   <th className="px-5 py-3">Type</th>
-                  <th className="px-5 py-3">Salary</th>
+                  <th className="px-5 py-3">Applicants</th>
                   <th className="px-5 py-3">Status</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
@@ -297,8 +234,13 @@ export default function RecruiterDashboardPage() {
                         </div>
                       </td>
                       <td className="px-5 py-3.5 text-slate-600">{job.jobType}</td>
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {typeof job.salary === 'number' ? job.salary.toLocaleString() : '0'}
+                      <td className="px-5 py-3.5">
+                        <Link
+                          to={`/recruiter/jobs/${job._id}/applications`}
+                          className="inline-flex items-center rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                        >
+                          View ({job.applicationCount || 0})
+                        </Link>
                       </td>
                       <td className="px-5 py-3.5">
                         <span
@@ -327,13 +269,12 @@ export default function RecruiterDashboardPage() {
                               'Reopen'
                             )}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditForm(job)}
+                          <Link
+                            to={`/recruiter/jobs/${job._id}/edit`}
                             className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
                           >
                             Edit
-                          </button>
+                          </Link>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(job)}
@@ -357,7 +298,7 @@ export default function RecruiterDashboardPage() {
         title="Delete Job Listing"
         description={
           deleteTarget
-            ? `Are you sure you want to permanently delete "${deleteTarget.title}" at ${deleteTarget.company}? This action cannot be undone.`
+            ? `Are you sure you want to permanently delete "${deleteTarget.title}" at ${deleteTarget.company}? All associated applications will also be removed.`
             : ''
         }
         confirmLabel="Delete Job"
