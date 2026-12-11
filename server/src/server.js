@@ -1,18 +1,31 @@
 import app from './app.js';
 import { env } from './config/env.js';
+import { connectDatabase } from './config/db.js';
 
 /**
- * Start the Express HTTP server.
- * Note: Database connection (connectDatabase) and full CRUD routes
- * are scheduled for Task 2; Task 1 runs the API skeleton and health check.
+ * Start the Express HTTP server and attempt MongoDB connection safely.
  */
-const server = app.listen(env.port, () => {
-  console.log(
-    `[InternTrack API] Listening on http://localhost:${env.port} (${env.nodeEnv})`
-  );
-  console.log(
-    `[InternTrack API] Health check available at http://localhost:${env.port}/api/health`
-  );
-});
+async function startServer() {
+  const dbConnected = await connectDatabase();
 
-export default server;
+  if (!dbConnected) {
+    console.warn(
+      '[InternTrack API] Server starting without an active MongoDB connection. Database-backed routes will return 503 until MongoDB is reachable.'
+    );
+  }
+
+  const server = app.listen(env.port, () => {
+    console.log(
+      `[InternTrack API] Listening on http://localhost:${env.port} (${env.nodeEnv})`
+    );
+    console.log(
+      `[InternTrack API] Health check available at http://localhost:${env.port}/api/health`
+    );
+  });
+
+  return server;
+}
+
+const serverPromise = startServer();
+
+export default serverPromise;

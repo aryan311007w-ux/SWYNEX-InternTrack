@@ -1,6 +1,6 @@
 /**
- * Task 1 Mock Dataset.
- * Live API integration with Express + MongoDB is scheduled for Task 3.
+ * Fallback Mock Dataset (used when backend/MongoDB is unavailable,
+ * and on Task 1 dashboard preview screens).
  */
 
 export const MOCK_JOBS = [
@@ -9,9 +9,13 @@ export const MOCK_JOBS = [
     title: 'Frontend Developer Intern',
     company: 'Swynex Labs',
     location: 'Remote',
+    salary: 18000,
+    jobType: 'Internship',
     description:
       'Build responsive React interfaces with Tailwind CSS, integrate REST endpoints, and maintain clean component architecture.',
+    requirements: ['React', 'JavaScript', 'Tailwind CSS'],
     skills: ['React', 'JavaScript', 'Tailwind CSS'],
+    status: 'Open',
     isActive: true,
     createdAt: '2026-12-01',
     applicantCount: 18,
@@ -21,33 +25,45 @@ export const MOCK_JOBS = [
     title: 'Backend Node.js Intern',
     company: 'CloudPulse Technologies',
     location: 'Bengaluru',
+    salary: 22000,
+    jobType: 'Internship',
     description:
       'Develop RESTful Express.js APIs, design MongoDB schemas with Mongoose, and implement JWT role-based authentication.',
+    requirements: ['Node.js', 'Express.js', 'MongoDB'],
     skills: ['Node.js', 'Express.js', 'MongoDB'],
+    status: 'Open',
     isActive: true,
     createdAt: '2026-12-02',
     applicantCount: 14,
   },
   {
     id: 'job-103',
-    title: 'Full Stack MERN Trainee',
+    title: 'Full Stack MERN Engineer',
     company: 'NexaStack Systems',
     location: 'Hybrid – Hyderabad',
+    salary: 650000,
+    jobType: 'Full-time',
     description:
       'Collaborate across React frontend views and Express microservices while writing structured validation and tests.',
+    requirements: ['MongoDB', 'Express.js', 'React', 'Node.js'],
     skills: ['MongoDB', 'Express.js', 'React', 'Node.js'],
+    status: 'Open',
     isActive: true,
     createdAt: '2026-12-03',
     applicantCount: 25,
   },
   {
     id: 'job-104',
-    title: 'UI Engineering Intern',
+    title: 'UI Engineering Associate',
     company: 'Veloce Digital',
     location: 'Remote',
+    salary: 25000,
+    jobType: 'Part-time',
     description:
       'Craft accessible SaaS dashboards, design reusable UI primitives, and optimize Vite frontend bundle performance.',
+    requirements: ['React', 'Vite', 'Tailwind CSS'],
     skills: ['React', 'Vite', 'Tailwind CSS'],
+    status: 'Open',
     isActive: true,
     createdAt: '2026-12-04',
     applicantCount: 9,
@@ -78,7 +94,7 @@ export const MOCK_CANDIDATE_APPLICATIONS = [
   {
     id: 'app-203',
     jobId: 'job-103',
-    jobTitle: 'Full Stack MERN Trainee',
+    jobTitle: 'Full Stack MERN Engineer',
     company: 'NexaStack Systems',
     location: 'Hybrid – Hyderabad',
     status: 'Applied',

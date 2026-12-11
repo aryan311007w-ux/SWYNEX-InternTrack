@@ -1,8 +1,8 @@
 import { env } from '../config/env.js';
+import { isDatabaseConnected } from '../config/db.js';
 
 /**
- * Return Express API health metadata.
- * Implemented in Task 1 to verify server startup and routing.
+ * Return Express API and database health metadata.
  */
 export function getHealth(_req, res) {
   res.status(200).json({
@@ -11,6 +11,7 @@ export function getHealth(_req, res) {
       status: 'ok',
       service: 'InternTrack API',
       environment: env.nodeEnv,
+      database: isDatabaseConnected() ? 'connected' : 'disconnected',
       uptimeSeconds: Number(process.uptime().toFixed(2)),
       timestamp: new Date().toISOString(),
     },

@@ -1,18 +1,24 @@
 {
   "name": "interntrack-server",
   "version": "1.0.0",
-  "description": "InternTrack Recruitment Portal Express API starter (SWYNEX Task 1)",
+  "description": "InternTrack Recruitment Portal Express API (SWYNEX Task 2)",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "test": "node --test tests/api.test.js",
     "check": "node --check src/server.js && node --check src/app.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.9.5"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0"
   }
 }

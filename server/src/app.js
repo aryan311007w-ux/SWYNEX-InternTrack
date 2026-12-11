@@ -23,8 +23,12 @@ export function createApp() {
     res.status(200).json({
       success: true,
       data: {
-        message: 'InternTrack API Starter (Task 1)',
+        message: 'InternTrack API (Task 2)',
         healthCheck: '/api/health',
+        endpoints: {
+          jobs: '/api/jobs',
+          auth: '/api/auth',
+        },
       },
     });
   });
